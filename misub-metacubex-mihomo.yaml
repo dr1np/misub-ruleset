@@ -91,7 +91,7 @@ proxy-groups:
     tolerance: 50
     expected-status: 204
 
-  # Claude 默认拒绝；OpenAI、Google 默认跟随“通用代理”，三组仍可独立选节点。
+  # Claude 默认拒绝；OpenAI、Google、Meta 默认跟随“通用代理”，仍可独立选节点。
   - name: Claude
     type: select
     proxies: [REJECT, 通用代理]
@@ -107,6 +107,13 @@ proxy-groups:
     empty-fallback: REJECT
 
   - name: Google
+    type: select
+    proxies: [通用代理, REJECT]
+    include-all: true
+    exclude-type: "Direct|Compatible|Pass"
+    empty-fallback: REJECT
+
+  - name: Meta
     type: select
     proxies: [通用代理, REJECT]
     include-all: true
@@ -361,6 +368,39 @@ rule-providers:
     path: ./ruleset/mcx-google.mrs
     url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs
     interval: 86400
+  # Muse、Meta 登录及主要产品的专用域名；不接管第三方共享 CDN。
+  meta_domain:
+    type: inline
+    behavior: domain
+    payload:
+      - "+.muse.ai"
+      - "+.meta.ai"
+      - "+.meta.com"
+      - "+.atmeta.com"
+      - "+.metaaiusercontent.com"
+      - "+.metaaivm.com"
+      - "+.facebook.com"
+      - "+.facebook.net"
+      - "+.fb.com"
+      - "+.fb.me"
+      - "+.fb.watch"
+      - "+.fbcdn.net"
+      - "+.fbcdn.com"
+      - "+.fbsbx.com"
+      - "+.fbsbx.net"
+      - "+.messenger.com"
+      - "+.m.me"
+      - "+.instagram.com"
+      - "+.cdninstagram.com"
+      - "+.ig.me"
+      - "+.threads.com"
+      - "+.threads.net"
+      - "+.whatsapp.com"
+      - "+.whatsapp.net"
+      - "+.wa.me"
+      - "+.oculus.com"
+      - "+.oculuscdn.com"
+      - "fbcdn-a.akamaihd.net"
   youtube_domain:
     type: http
     behavior: domain
@@ -496,6 +536,10 @@ rules:
   - RULE-SET,youtube_domain,YouTube
   - RULE-SET,google_domain,Google
   - AND,((NETWORK,udp),(RULE-SET,google_domain)),REJECT
+
+  # Meta 分类先于其他 AI 和国内分类；保留上方的广告拦截优先级。
+  - RULE-SET,meta_domain,Meta
+  - AND,((NETWORK,udp),(RULE-SET,meta_domain)),REJECT
 
   # 其余服务流量交给各自分组，默认使用“通用代理”。
   - RULE-SET,other_ai_domain,其他AI

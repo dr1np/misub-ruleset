@@ -13,13 +13,13 @@ https://raw.githubusercontent.com/dr1np/misub-ruleset/main/misub-metacubex-mihom
 - 私有域名、局域网 IP 直连。
 - 服务分类优先于 `cn_domain` 国内域名与国内 IP 规则；其余国内流量默认直连。
 - 其余流量以 `MATCH,通用代理` 兜底，TCP、UDP 使用该组的当前选择。
-- 所有手动选择分组都有 `REJECT`；除 Claude、OpenAI、Google 外，手动选择分组都有 `DIRECT`。Microsoft、Apple 等服务组默认选择“通用代理”，国内服务默认 `DIRECT`。
-- Claude 默认 `REJECT`，OpenAI、Google 默认跟随“通用代理”。三组也可分别选择 MiSub 注入的代理节点或 `REJECT`，不提供独立的 `DIRECT` 选项，并排除 `Direct`、`Compatible`、`Pass` 类型的注入节点；手动选择跟随“通用代理”时，若该组切到 `DIRECT`，流量也会随之直连。
+- 所有手动选择分组都有 `REJECT`；除 Claude、OpenAI、Google、Meta 外，手动选择分组都有 `DIRECT`。Microsoft、Apple 等服务组默认选择“通用代理”，国内服务默认 `DIRECT`。
+- Claude 默认 `REJECT`，OpenAI、Google、Meta 默认跟随“通用代理”。这四组也可分别选择 MiSub 注入的代理节点或 `REJECT`，不提供独立的 `DIRECT` 选项，并排除 `Direct`、`Compatible`、`Pass` 类型的注入节点；手动选择跟随“通用代理”时，若该组切到 `DIRECT`，流量也会随之直连。
 - “通用代理”首次导入默认选中“自动选择”（`url-test`），也可手动选择独立节点、`REJECT` 或 `DIRECT`。“自动选择”对 MiSub 注入的代理节点进行 HTTPS 测速，间隔 300 秒、切换容差 50 ms，要求 HTTP 204；排除直连、拒绝等特殊出站，无候选节点时回退到 `REJECT`。手动选定独立节点时，连接失败不会自动改走其他节点；自动模式可根据测速结果切换代理节点，但不会自动回退直连。
 - 节点不支持 UDP 时，海外 UDP 由显式拒绝规则阻断，避免 Mihomo 跳过代理规则后隐式直连。
 - 广告拦截的选项顺序为 `REJECT`、通用代理、`DIRECT`，默认拦截。Claude 已确认的服务依赖优先进入 Claude，其余广告优先于其他服务和国内分类。
 
-规则先识别 Claude 原生进程和服务域名，再匹配带 `no-resolve` 的 IP 规则。未知域名不会为了判断是否属于国内 IP 而额外解析后直连；即使它最终解析到国内 CDN，也仍由“通用代理”兜底。直接访问国内 IP 时默认直连。域名归属以 MetaCubeX 的规则集为准。
+规则先识别 Claude 原生进程和服务域名，再匹配带 `no-resolve` 的 IP 规则。未知域名不会为了判断是否属于国内 IP 而额外解析后直连；即使它最终解析到国内 CDN，也仍由“通用代理”兜底。直接访问国内 IP 时默认直连。未内置的域名归属以 MetaCubeX 的规则集为准。
 
 ## Steam 分流
 
@@ -73,18 +73,24 @@ GitHub、npm、Homebrew、用户配置的 MCP、Bedrock/Vertex/Foundry、自定�
 
 Claude 分流已使用 Mihomo 1.19.33 和本地模拟代理检查域名/IP 匹配、UDP 拒绝以及独立节点与通用代理的选择。另以测试用 `claude.exe` 验证未知域名的进程分流。三组选择独立节点时不受“通用代理”切换影响；选择“通用代理”时按其当前出口分流。
 
+## Meta / Muse 分流
+
+“Meta”分组覆盖 `muse.ai`（含子域名）、Meta 账号与 Meta AI，以及 Facebook、Instagram、Threads、WhatsApp、Messenger、Quest 和相关资源域名。按现有服务组约定，默认跟随“通用代理”，也可单独选订阅节点或 `REJECT`；选定节点不支持 UDP 时，不会改走其他出口。
+
+域名范围参考 [Meta 官方产品入口](https://www.meta.com/help/artificial-intelligence/)与 [MetaCubeX 的 Meta 域名列表](https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/meta.list)，模板只内置主要产品和资源域名。Meta 规则位于广告拦截之后、其他 AI 和国内分类之前。第三方共享域名继续按原规则匹配，DNS 仍经“通用代理”；Muse 云端替你访问的网站不经过本地 Mihomo。
+
 ## DNS 与客户端设置
 
 普通公网域名统一使用经过“通用代理”当前选择的 Cloudflare / Google DoH。直连网站的 DNS 查询也使用该选择，没有国内 DNS 分流策略或自动直连回退。代理节点自身的域名使用独立的阿里 DoH 直连解析，避免在建立代理前依赖代理查询自身。这项引导解析不能提供与代理内查询相同的隐私边界。
 
-“通用代理”选中代理节点时，公网 DNS 经该节点；手动选中 `DIRECT` 时，DNS 也随之直连。Claude、OpenAI、Google 选择独立节点时，连接仍使用各自节点；选择“通用代理”时，连接也会跟随它直连。三组的独立分流不表示 DNS 查询也分别使用它们的出口。
+“通用代理”选中代理节点时，公网 DNS 经该节点；手动选中 `DIRECT` 时，DNS 也随之直连。Claude、OpenAI、Google、Meta 选择独立节点时，连接仍使用各自节点；选择“通用代理”时，连接也会跟随它直连。服务组的独立分流不表示 DNS 查询也分别使用它们的出口。
 
 客户端需满足以下条件：
 
 1. 使用 Mihomo 的**规则模式**，关闭会覆盖模板的客户端 DNS 覆写。
 2. 开启 TUN、自动路由、严格路由及 UDP/TCP DNS 劫持；Windows 需服务模式或相应权限。模板已包含这些设置，Clash Verge 的界面设置仍可能覆盖它们。
 3. 保持模板的 IPv6 关闭设置，除非已另外验证 IPv6 的完整接管。
-4. 首次导入时，“通用代理”默认选择“自动选择”，OpenAI、Google 默认跟随“通用代理”，Claude 默认 `REJECT`；需访问 Claude 时请手动为其选择独立节点或“通用代理”。
+4. 首次导入时，“通用代理”默认选择“自动选择”，OpenAI、Google、Meta 默认跟随“通用代理”，Claude 默认 `REJECT`；需访问 Claude 时请手动为其选择独立节点或“通用代理”。
 5. `profile.store-selected: true` 会保留已有选择。更新已有配置后，若“通用代理”仍选中旧的 `REJECT` 或其他节点，请手动切到“自动选择”；若 Claude 仍选中旧的代理选项，请手动切到 `REJECT`。其他分组仍保留原有选择；进程识别依赖客户端权限和运行环境。
 
 “通用代理”的节点不可用时，使用该组的连接和公网 DNS 查询会失败；未缓存的国内域名、独立服务域名也可能因 DNS 无法经该组查询而暂时无法访问。已有国内域名/IP 直连规则不会因为海外节点掉线被改成代理。
